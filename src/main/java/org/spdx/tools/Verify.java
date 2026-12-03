@@ -197,7 +197,7 @@ public class Verify {
 			try {
 				String jsonSchemaResource;
 				if (SerFileType.JSON.equals(fileType)) {
-					jsonSchemaResource = Version.versionLessThan(Version.TWO_POINT_THREE_VERSION, doc.getSpecVersion()) ? 
+					jsonSchemaResource = Version.versionLessThan(doc.getSpecVersion(), Version.TWO_POINT_THREE_VERSION) ? 
 						JSON_SCHEMA_RESOURCE_V2_2 : JSON_SCHEMA_RESOURCE_V2_3;
 				} else {
 					jsonSchemaResource = JSON_SCHEMA_RESOURCE_V3;
