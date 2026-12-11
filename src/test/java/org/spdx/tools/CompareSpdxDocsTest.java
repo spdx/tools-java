@@ -25,7 +25,11 @@ import java.nio.file.Path;
 import java.util.Objects;
 
 import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.ss.usermodel.WorkbookFactory;
 import org.spdx.core.DefaultModelStore;
 import org.spdx.core.InvalidSPDXAnalysisException;
 import org.spdx.core.ModelRegistry;
@@ -151,6 +155,41 @@ public class CompareSpdxDocsTest extends TestCase {
 				assertTrue("Equals".equals(cell.getStringCellValue()) || "N/A".equals(cell.getStringCellValue()));
 			}
 			cell = resultRow.getCell(nextCol++);
+		}
+	}
+
+	/**
+	 * Find the row in a file compare sheet whose file path contains the given text
+	 */
+	private Row findFileRow(Sheet sheet, String fileNameFragment) {
+		for (int i = sheet.getFirstRowNum(); i <= sheet.getLastRowNum(); i++) {
+			Row row = sheet.getRow(i);
+			if (Objects.isNull(row)) {
+				continue;
+			}
+			Cell nameCell = row.getCell(0);
+			if (Objects.nonNull(nameCell) && CellType.STRING.equals(nameCell.getCellType())
+					&& nameCell.getStringCellValue().contains(fileNameFragment)) {
+				return row;
+			}
+		}
+		return null;
+	}
+
+	public void testFileConcludedLicenseThreeDocuments() throws OnlineToolException, IOException {
+		String outputFilePath = tempDirPath + File.separator + "concluded3.xlsx";
+		String[] params = new String[] {outputFilePath,
+				TEST_JSON_FILE_PATH_23, TEST_XML_FILE_PATH_23, TEST_YAML_FILE_PATH_23
+		};
+		CompareSpdxDocs.onlineFunction(params);
+		try (Workbook workbook = WorkbookFactory.create(new File(outputFilePath))) {
+			Row row = findFileRow(workbook.getSheet("File Concluded"), "jena-2.6.3-sources.jar");
+			assertTrue("No File Concluded row for the jena source jar", Objects.nonNull(row));
+			assertEquals("LicenseRef-1", row.getCell(2).getStringCellValue());
+			assertEquals("LicenseRef-1", row.getCell(3).getStringCellValue());
+			assertEquals("LicenseRef-1", row.getCell(4).getStringCellValue());
+			assertEquals("concluded license for the jena source jar",
+					"Equal", row.getCell(1).getStringCellValue());
 		}
 	}
 }
