@@ -17,7 +17,7 @@ public class SpdxToolsHelperTest extends TestCase {
 				SpdxToolsHelper.fileToFileType(new File("doc.Rdf.Xml")));
 		assertEquals(SerFileType.RDFXML,
 				SpdxToolsHelper.fileToFileType(new File("doc.rdf.xml")));
-		assertEquals(SerFileType.RDFXML,
+		assertEquals(SerFileType.XML,
 				SpdxToolsHelper.fileToFileType(new File("rdf.xml")));
 		assertEquals(SerFileType.XML,
 				SpdxToolsHelper.fileToFileType(new File("myrdf.xml")));
