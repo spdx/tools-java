@@ -153,22 +153,20 @@ public class SpdxToolsHelper {
 		}
 		String ext = fileName.substring(fileName.lastIndexOf(".") + 1);
 		if ("xml".equals(ext)) {
-			if (fileName.endsWith(".rdf.xml") || "rdf.xml".equals(fileName)) {
+			if (fileName.endsWith(".rdf.xml")) {
 				ext = "rdf.xml";
 			}
 		}
 		if ("ttl".equals(ext)) {
-			if (fileName.endsWith(".rdf.ttl") || "rdf.ttl".equals(fileName)) {
+			if (fileName.endsWith(".rdf.ttl")) {
 				ext = "rdf.ttl";
 			}
 		}
 		if ("json".equals(ext)) {
-			if (fileName.endsWith(".jsonld.json")
-					|| "jsonld.json".equals(fileName)) {
+			if (fileName.endsWith(".jsonld.json")) {
 				ext = "jsonld.json";
 			}
-			if (fileName.endsWith(".spdx3.json")
-					|| "spdx3.json".equals(fileName)) {
+			if (fileName.endsWith(".spdx3.json")) {
 				ext = "spdx3.json";
 			}
 		}
