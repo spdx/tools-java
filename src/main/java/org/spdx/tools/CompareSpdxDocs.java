@@ -25,11 +25,14 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.spdx.core.InvalidSPDXAnalysisException;
+import org.spdx.core.TypedValue;
 import org.spdx.library.ModelCopyManager;
+import org.spdx.library.model.v2.SpdxConstantsCompatV2;
 import org.spdx.library.model.v2.SpdxDocument;
 import org.spdx.spreadsheetstore.SpreadsheetException;
 import org.spdx.storage.IModelStore;
@@ -177,11 +180,7 @@ public class CompareSpdxDocs {
 				// Make a unique URI by appending a UUID
 				String newUri = doc.getDocumentUri() + UUID.randomUUID();
 				warnings.add("Duplicate Document URI: " + doc.getDocumentUri() + " changed to " + newUri);
-				IModelStore newStore = new InMemSpdxStore();
-				ModelCopyManager copyManager = new ModelCopyManager();
-				SpdxDocument newDoc = new SpdxDocument(newStore, newUri, copyManager, false);
-				newDoc.copyFrom(doc);
-				doc = newDoc;
+				doc = copyWithNewDocumentUri(doc, newUri);
 			}
 			compareDocs.add(doc);
 			if (!warnings.isEmpty()) {
@@ -199,6 +198,34 @@ public class CompareSpdxDocs {
 				}
 			}
 		}
+	}
+
+	/**
+	 * Copies a document, and everything in it, to a new store under another document URI
+	 * @param doc document to copy
+	 * @param newUri document URI of the copy
+	 * @return the copy
+	 * @throws InvalidSPDXAnalysisException on any SPDX related error
+	 */
+	static SpdxDocument copyWithNewDocumentUri(SpdxDocument doc, String newUri) throws InvalidSPDXAnalysisException {
+		IModelStore fromStore = doc.getModelStore();
+		String fromUri = doc.getDocumentUri();
+		IModelStore newStore = new InMemSpdxStore();
+		ModelCopyManager copyManager = new ModelCopyManager();
+		// the URI of an element is the document URI, a pound sign and its ID
+		String toNamespace = newUri + "#";
+		// Copy the external document references first so that the references to them line up
+		List<TypedValue> items = fromStore.getAllItems(fromUri, SpdxConstantsCompatV2.CLASS_EXTERNAL_DOC_REF).collect(Collectors.toList());
+		for (TypedValue item : items) {
+			copyManager.copy(newStore, fromStore, item.getObjectUri(), item.getSpecVersion(), toNamespace);
+		}
+		items = fromStore.getAllItems(fromUri, null).collect(Collectors.toList());
+		for (TypedValue item : items) {
+			if (!SpdxConstantsCompatV2.CLASS_EXTERNAL_DOC_REF.equals(item.getType())) {
+				copyManager.copy(newStore, fromStore, item.getObjectUri(), item.getSpecVersion(), toNamespace);
+			}
+		}
+		return new SpdxDocument(newStore, newUri, copyManager, false);
 	}
 
 	/**
