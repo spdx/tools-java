@@ -1,0 +1,26 @@
+{
+  "SPDXID" : "SPDXRef-DOCUMENT",
+  "spdxVersion" : "SPDX-2.2",
+  "creationInfo" : {
+    "created" : "2026-11-10T00:00:00Z",
+    "creators" : [ "Tool: test" ]
+  },
+  "name" : "wrong-reference-category",
+  "dataLicense" : "CC0-1.0",
+  "documentNamespace" : "https://example.com/wrong-reference-category",
+  "documentDescribes" : [ "SPDXRef-Package" ],
+  "packages" : [ {
+    "SPDXID" : "SPDXRef-Package",
+    "name" : "package",
+    "downloadLocation" : "NOASSERTION",
+    "filesAnalyzed" : false,
+    "copyrightText" : "NOASSERTION",
+    "licenseConcluded" : "NOASSERTION",
+    "licenseDeclared" : "NOASSERTION",
+    "externalRefs" : [ {
+      "referenceCategory" : "PACKAGE-MANAGER",
+      "referenceType" : "purl",
+      "referenceLocator" : "pkg:maven/org.apache.commons/commons-lang3@3.22.0"
+    } ]
+  } ]
+}

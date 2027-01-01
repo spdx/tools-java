@@ -26,6 +26,7 @@ public class VerifyTest extends TestCase {
 	static final String JSON_V2_3_FILE_PATH = TEST_DIR + File.separator + "SPDXJSONExample-v2.3.spdx.json";
 	static final String JSON_V2_2_FILE_PATH = TEST_DIR + File.separator + "SPDXJSONExample-v2.2.spdx.json";
 	static final String JSON_BAD_VERSION_FILE_PATH = TEST_DIR + File.separator + "SPDXJSONExample-wrongversion.spdx.json";
+	static final String JSON_V2_2_WRONG_REF_CATEGORY_FILE_PATH = TEST_DIR + File.separator + "SPDXJSONExample-v2.2-wrongrefcategory.spdx.json";
 	static final String TEST_V23_FIELDS_IN_V22_FILE = TEST_DIR + File.separator + "SPDXWrongVersion.spdx.json";
 	static final String TEST_RDF_FILE_PATH = TEST_DIR + File.separator + "SPDXRdfExample-v2.3.spdx.rdf";
 	static final String TEST_SPREADSHEET_ODS_FILE_PATH = TEST_DIR + File.separator + "SPDXSpreadsheetExample-v2.3.ods";
@@ -37,7 +38,11 @@ public class VerifyTest extends TestCase {
 	static final String TEST_WARNING_FILE_PATH = TEST_DIR + File.separator + "SPDXTagExample-v2.2-warning.spdx";
     static final String BAD_JSON_FILE_PATH = TEST_DIR + File.separator + "BadJSON.spdx.json";
 	static final String DOUBLE_JSON_LD_FILE_PATH = TEST_DIR + File.separator + "double.jsonld";
-	
+	static final String JSON_WRONG_DOC_ID_FILE_PATH = TEST_DIR + File.separator + "SPDXJSONExample-wrongdocid.spdx.json";
+	static final String YAML_WRONG_DOC_ID_FILE_PATH = TEST_DIR + File.separator + "SPDXYAMLExample-wrongdocid.spdx.yaml";
+	static final String XML_WRONG_DOC_ID_FILE_PATH = TEST_DIR + File.separator + "SPDXXMLExample-wrongdocid.spdx.xml";
+	static final String WRONG_DOC_ID_MESSAGE = "SPDX Document SPDXRef-NOTDOC is invalid.  Document IDs must be SPDXRef-DOCUMENT";
+
 	protected void setUp() throws Exception {
 		super.setUp();
 		ModelRegistry.getModelRegistry().registerModel(new SpdxModelInfoV3_0());
@@ -105,8 +110,26 @@ public class VerifyTest extends TestCase {
         assertFalse(result.isEmpty());
 	}
 
+	// A 2.2 document must be checked against the 2.2 schema, where the 2.3
+	// reference category spellings are not yet valid - see issue #74
+	public void testVerifyJSONVersionSchema() throws SpdxVerificationException {
+		List<String> result = Verify.verify(JSON_V2_2_WRONG_REF_CATEGORY_FILE_PATH, SerFileType.JSON);
+		assertEquals(1, result.size());
+		assertTrue(result.get(0).contains("referenceCategory"));
+		assertTrue(result.get(0).contains("does not have a value in the enumeration"));
+	}
+
 	public void testVerifyDouble() throws SpdxVerificationException {
 		List<String> result = Verify.verify(DOUBLE_JSON_LD_FILE_PATH, SerFileType.JSONLD);
         assertEquals(0, result.size());
+	}
+
+	public void testVerifyWrongDocumentId() throws SpdxVerificationException {
+		List<String> result = Verify.verify(JSON_WRONG_DOC_ID_FILE_PATH, SerFileType.JSON);
+		assertTrue(result.contains(WRONG_DOC_ID_MESSAGE));
+		result = Verify.verify(YAML_WRONG_DOC_ID_FILE_PATH, SerFileType.YAML);
+		assertTrue(result.contains(WRONG_DOC_ID_MESSAGE));
+		result = Verify.verify(XML_WRONG_DOC_ID_FILE_PATH, SerFileType.XML);
+		assertTrue(result.contains(WRONG_DOC_ID_MESSAGE));
 	}
 }

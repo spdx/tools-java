@@ -799,6 +799,10 @@ public class FullSpdxV3Example {
             CreationInfo creationInfo = SpdxModelClassFactoryV3.createCreationInfo(
                     modelStore, prefix + "garyagent", "Gary O'Neall",
                     copyManager);
+            // The created timestamps differ between the CreationInfo objects in this document.
+            // created records when an element was created, not when the document was serialized.
+            creationInfo.setComment("Used by most elements in this document. The SPDX Legal Team agent keeps "
+                    + "the CreationInfo from the SPDX License List, since it was created months before this document.");
             SpdxDocument doc = creationInfo.createSpdxDocument(prefix + "document")
                     .setDataLicense(LicenseInfoFactory.getListedLicenseById("CC0"))
                     .addNamespaceMap(creationInfo.createNamespaceMap(modelStore.getNextId(IModelStore.IdType.Anonymous))
@@ -830,6 +834,16 @@ public class FullSpdxV3Example {
                         }
                     }
             );
+
+            // LicenseInfoFactory creates its own agent and CreationInfo while parsing license expressions
+            for (Element element : docElements) {
+                if ((prefix + "licenseinfo-creator").equals(element.getObjectUri())) {
+                    element.getCreationInfo().setComment("Used by the LicenseInfoFactory agent, which the tool created "
+                            + "a few seconds after the other elements in this document. The created timestamp records "
+                            + "when an element was created, not when the document was serialized, so elements in one "
+                            + "document can have different timestamps.");
+                }
+            }
 
             // Verify using the SPDX Java Library
             warnings.addAll(doc.verify());

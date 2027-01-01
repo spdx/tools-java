@@ -25,11 +25,18 @@ import java.nio.file.Path;
 import java.util.Objects;
 
 import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.CellType;
+import org.apache.poi.ss.usermodel.DataFormatter;
 import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.ss.usermodel.WorkbookFactory;
 import org.spdx.core.DefaultModelStore;
 import org.spdx.core.InvalidSPDXAnalysisException;
 import org.spdx.core.ModelRegistry;
 import org.spdx.library.ModelCopyManager;
+import org.spdx.library.model.v2.ExternalDocumentRef;
+import org.spdx.library.model.v2.SpdxDocument;
 import org.spdx.library.model.v2.SpdxModelInfoV2_X;
 import org.spdx.library.model.v3_0_1.SpdxModelInfoV3_0;
 import org.spdx.spreadsheetstore.SpreadsheetException;
@@ -152,5 +159,120 @@ public class CompareSpdxDocsTest extends TestCase {
 			}
 			cell = resultRow.getCell(nextCol++);
 		}
+	}
+
+	/**
+	 * Find the row in a file compare sheet whose file path contains the given text
+	 */
+	private Row findFileRow(Sheet sheet, String fileNameFragment) {
+		for (int i = sheet.getFirstRowNum(); i <= sheet.getLastRowNum(); i++) {
+			Row row = sheet.getRow(i);
+			if (Objects.isNull(row)) {
+				continue;
+			}
+			Cell nameCell = row.getCell(0);
+			if (Objects.nonNull(nameCell) && CellType.STRING.equals(nameCell.getCellType())
+					&& nameCell.getStringCellValue().contains(fileNameFragment)) {
+				return row;
+			}
+		}
+		return null;
+	}
+
+	public void testFileConcludedLicenseThreeDocuments() throws OnlineToolException, IOException {
+		String outputFilePath = tempDirPath + File.separator + "concluded3.xlsx";
+		String[] params = new String[] {outputFilePath,
+				TEST_JSON_FILE_PATH_23, TEST_XML_FILE_PATH_23, TEST_YAML_FILE_PATH_23
+		};
+		CompareSpdxDocs.onlineFunction(params);
+		try (Workbook workbook = WorkbookFactory.create(new File(outputFilePath))) {
+			Row row = findFileRow(workbook.getSheet("File Concluded"), "jena-2.6.3-sources.jar");
+			assertTrue("No File Concluded row for the jena source jar", Objects.nonNull(row));
+			assertEquals("LicenseRef-1", row.getCell(2).getStringCellValue());
+			assertEquals("LicenseRef-1", row.getCell(3).getStringCellValue());
+			assertEquals("LicenseRef-1", row.getCell(4).getStringCellValue());
+			assertEquals("concluded license for the jena source jar",
+					"Equal", row.getCell(1).getStringCellValue());
+		}
+	}
+	/**
+	 * Copies of one document have the same document URI. The tool gives each of
+	 * them after the first a URI of its own and reports that on the verification sheet.
+	 */
+	public void testCompareCopiesWithTheSameDocumentUri() throws OnlineToolException, IOException {
+		String outputFilePath = tempDirPath + File.separator + "copies.xlsx";
+		int numCopies = 3;
+		String[] params = new String[numCopies + 1];
+		params[0] = outputFilePath;
+		for (int i = 1; i <= numCopies; i++) {
+			Path copy = tempDirPath.resolve("copy" + i + ".spdx.json");
+			Files.copy(Path.of(TEST_JSON_FILE_PATH_23), copy);
+			params[i] = copy.toString();
+		}
+		CompareSpdxDocs.onlineFunction(params);
+		DataFormatter formatter = new DataFormatter();
+		try (Workbook workbook = WorkbookFactory.create(new File(outputFilePath))) {
+			// Every copy has all of the packages, and nothing differs between them
+			Sheet packageSheet = workbook.getSheet("Package");
+			int packages = 0;
+			for (int i = packageSheet.getFirstRowNum() + 1; i <= packageSheet.getLastRowNum(); i++) {
+				Row row = packageSheet.getRow(i);
+				String property = formatter.formatCellValue(row.getCell(0));
+				assertEquals(property, "Equal", formatter.formatCellValue(row.getCell(1)));
+				for (int col = 2; col <= numCopies + 1; col++) {
+					assertFalse(property + " is missing from a copy",
+							"[No Package]".equals(formatter.formatCellValue(row.getCell(col))));
+				}
+				if ("Package Name".equals(property)) {
+					packages++;
+					for (int col = 3; col <= numCopies + 1; col++) {
+						assertEquals(formatter.formatCellValue(row.getCell(2)), formatter.formatCellValue(row.getCell(col)));
+					}
+				}
+			}
+			assertEquals("packages in the example", 4, packages);
+
+			Sheet snippetSheet = workbook.getSheet("Snippets");
+			for (int i = snippetSheet.getFirstRowNum() + 1; i <= snippetSheet.getLastRowNum(); i++) {
+				assertEquals("Equal", formatter.formatCellValue(snippetSheet.getRow(i).getCell(1)));
+			}
+
+			int duplicateWarnings = 0;
+			for (Row row : workbook.getSheet("Verification Errors")) {
+				for (Cell cell : row) {
+					if (formatter.formatCellValue(cell).contains("Duplicate Document URI")) {
+						duplicateWarnings++;
+					}
+				}
+			}
+			assertEquals("one warning for each copy after the first", numCopies - 1, duplicateWarnings);
+		}
+	}
+	public void testCopyWithNewDocumentUri() throws InvalidSPDXAnalysisException, IOException, InvalidFileNameException {
+		SpdxDocument original = SpdxToolsHelper.deserializeDocumentCompatV2(new File(TEST_JSON_FILE_PATH_23));
+		String newUri = original.getDocumentUri() + "-copy";
+
+		SpdxDocument copy = CompareSpdxDocs.copyWithNewDocumentUri(original, newUri);
+
+		assertEquals(newUri, copy.getDocumentUri());
+		assertEquals(original.getName().get(), copy.getName().get());
+		assertEquals("external document references",
+				original.getExternalDocumentRefs().size(), copy.getExternalDocumentRefs().size());
+		assertFalse(copy.getExternalDocumentRefs().isEmpty());
+		ExternalDocumentRef originalRef = original.getExternalDocumentRefs().iterator().next();
+		ExternalDocumentRef copiedRef = copy.getExternalDocumentRefs().iterator().next();
+		assertEquals(originalRef.getId(), copiedRef.getId());
+		assertEquals(originalRef.getSpdxDocumentNamespace(), copiedRef.getSpdxDocumentNamespace());
+		assertEquals(originalRef.getChecksum().get().getValue(), copiedRef.getChecksum().get().getValue());
+		assertEquals("documents described", original.getDocumentDescribes().size(), copy.getDocumentDescribes().size());
+
+		long originalItems = original.getModelStore().getAllItems(original.getDocumentUri(), null).count();
+		assertEquals("every item is copied", originalItems, copy.getModelStore().getAllItems(newUri, null).count());
+		// nothing in the copy still belongs to the document that it was copied from
+		copy.getModelStore().getAllItems(newUri, null).forEach(item -> assertFalse(
+				item.getObjectUri() + " is still in the original document",
+				item.getObjectUri().startsWith(original.getDocumentUri() + "#")));
+		// and the original is untouched
+		assertEquals(originalItems, original.getModelStore().getAllItems(original.getDocumentUri(), null).count());
 	}
 }

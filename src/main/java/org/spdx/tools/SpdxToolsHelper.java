@@ -26,6 +26,7 @@ import java.io.InputStream;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Scanner;
@@ -85,6 +86,7 @@ public class SpdxToolsHelper {
 		temp.put("spdx", SerFileType.TAG);
 		temp.put("yml", SerFileType.YAML);
 		temp.put("rdf.ttl", SerFileType.RDFTTL);
+		temp.put("ttl", SerFileType.RDFTTL);
 		EXT_TO_FILETYPE = Collections.unmodifiableMap(temp);
 	}
 
@@ -148,28 +150,27 @@ public class SpdxToolsHelper {
 	 */
 	public static SerFileType fileToFileType(File file)
 			throws InvalidFileNameException {
-		String fileName = file.getName();
+		String fileName = file.getName().toLowerCase(Locale.ROOT);
 		if (!fileName.contains(".")) {
 			throw new InvalidFileNameException(
 					"Can not convert file to file type - no file extension for file "+file.getPath());
 		}
-		String ext = fileName.substring(fileName.lastIndexOf(".") + 1)
-				.toLowerCase();
+		String ext = fileName.substring(fileName.lastIndexOf(".") + 1);
 		if ("xml".equals(ext)) {
-			if (fileName.endsWith("rdf.xml")) {
+			if (fileName.endsWith(".rdf.xml")) {
 				ext = "rdf.xml";
 			}
 		}
 		if ("ttl".equals(ext)) {
-			if (fileName.endsWith("rdf.ttl")) {
+			if (fileName.endsWith(".rdf.ttl")) {
 				ext = "rdf.ttl";
 			}
 		}
 		if ("json".equals(ext)) {
-			if (fileName.endsWith("jsonld.json")) {
+			if (fileName.endsWith(".jsonld.json")) {
 				ext = "jsonld.json";
 			}
-			if (fileName.endsWith("spdx3.json")) {
+			if (fileName.endsWith(".spdx3.json")) {
 				ext = "spdx3.json";
 			}
 		}
